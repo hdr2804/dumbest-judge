@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Dumbest Judge — ChatEVM re-judges poidh bounties</title>
+<meta name="description" content="A 200,000-parameter language model living inside Ethereum re-judges real poidh bounties, one onchain eth_call per match. 200,000 parameters. Zero taste. Built for poidh bounty #1601.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Dumbest Judge — ChatEVM × poidh">
+<meta property="og:description" content="An onchain 200k-parameter model re-judges real poidh bounties in a knockout tournament. Every verdict is a real Ethereum eth_call. Built for poidh bounty #1601.">
+<meta property="og:url" content="https://hdr2804.github.io/dumbest-judge/">
+<meta property="og:image" content="https://hdr2804.github.io/dumbest-judge/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%96%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#14100c;--panel:#1f1912;--panel2:#282017;--ink:#f3e9d7;--muted:#b8a888;--gold:#e8b64c;--red:#e4572e;--green:#7fb069;--line:#3d3122;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:radial-gradient(900px 500px at 50% -10%,#33261280,transparent),var(--bg);color:var(--ink);font:16px/1.55 Georgia,'Times New Roman',serif}
+a{color:var(--gold)} .wrap{max-width:880px;margin:0 auto;padding:20px 16px 56px}
+header{text-align:center;padding:28px 0 8px}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(38px,9vw,64px);line-height:1.02;margin:10px 0 6px;font-weight:900}
+.tag{font-style:italic;color:var(--gold);font-size:clamp(17px,4.5vw,21px)}
+.sub{color:var(--muted);max-width:640px;margin:14px auto 0;font-size:15.5px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:20px}
+h2{font-size:20px;margin:0 0 12px} h3{margin:0 0 8px;font-size:17px}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:9px 15px;font-size:14.5px}
+button:hover{border-color:var(--gold)} button:disabled{opacity:.45;cursor:wait}
+button.preset[aria-pressed="true"]{background:var(--gold);color:#241a08;border-color:var(--gold);font-weight:700}
+.custom{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+select,input{background:#120e09;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:15px}
+input{width:110px}
+.big{background:var(--red);border-color:var(--red);color:#fff;font-weight:800;font-size:18px;padding:14px 26px;width:100%;margin-top:16px}
+.big:hover{filter:brightness(1.12)}
+.meta{font-family:var(--mono);font-size:13px;color:var(--muted);word-break:break-word}
+.bounty-title{font-size:22px;font-weight:800;line-height:1.25}
+.pill{display:inline-block;font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:6px 6px 0 0;color:var(--muted)}
+.pill b{color:var(--ink)}
+.entrants{display:grid;grid-template-columns:1fr;gap:6px;margin-top:12px}
+@media(min-width:640px){.entrants{grid-template-columns:1fr 1fr}}
+.entrant{background:#171208;border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:14px}
+.entrant .short{font-family:var(--mono);color:var(--gold);font-size:13px}
+.entrant .crown{color:var(--gold);font-weight:700}
+progress{width:100%;height:14px;appearance:none;margin-top:12px}
+progress::-webkit-progress-bar{background:#120e09;border-radius:99px}
+progress::-webkit-progress-value{background:var(--gold);border-radius:99px}
+progress::-moz-progress-bar{background:var(--gold)}
+.round{font-family:var(--mono);letter-spacing:.18em;text-transform:uppercase;font-size:12px;color:var(--muted);margin:22px 0 8px}
+.match{background:#171208;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
+.vs{font-weight:800;font-size:17px}.vs .or{color:var(--red);font-style:italic}
+.prompt{font-family:var(--mono);font-size:13px;color:var(--muted);margin-top:6px;word-break:break-word}
+.reply{font-size:19px;font-style:italic;margin:10px 0 6px;color:#fff3d6}
+.reply::before{content:"“"}.reply::after{content:"”"}
+.how{font-size:14px}.how b{color:var(--green)}
+.seed{font-family:var(--mono);font-size:11.5px;color:var(--muted);word-break:break-all;margin-top:6px}
+.verdict{text-align:center;padding:26px 18px}
+.stamp{display:inline-block;font-family:var(--mono);font-weight:900;letter-spacing:.14em;font-size:clamp(22px,7vw,36px);border:4px double currentColor;border-radius:10px;padding:8px 22px;transform:rotate(-3deg);margin:12px 0}
+.stamp.agree{color:var(--green)}.stamp.disagree{color:var(--red)}.stamp.pending{color:var(--gold)}
+.champ{font-size:clamp(24px,6.5vw,36px);font-weight:900;line-height:1.15}
+.score{display:flex;gap:12px;flex-wrap:wrap}
+.score .box{flex:1;min-width:120px;background:#171208;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
+.score .n{font-size:38px;font-weight:900}.score .l{font-family:var(--mono);font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+ul.tight{margin:8px 0;padding-left:20px} li{margin:5px 0}
+.err{color:#ff9d7a}.small{font-size:14px;color:var(--muted)}
+footer{margin-top:28px;text-align:center;color:var(--muted);font-size:14px}
+.spin{display:inline-block;animation:sw 1s ease-in-out infinite alternate}
+@keyframes sw{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}.stamp{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">⚖️ The court of ChatEVM is now in session</div>
+  <h1>The Dumbest Judge</h1>
+  <div class="tag">200,000 parameters. Zero taste.</div>
+  <p class="sub">A tiny language model that lives <em>entirely inside Ethereum</em> re-judges real
+  <a href="https://poidh.xyz">poidh</a> bounties in a knockout tournament. Every match is one real
+  onchain <span style="font-family:var(--mono)">eth_call</span> to the
+  <a href="https://etherscan.io/address/0x3165ad535cfde975687fcb1999a7b6f8e9b1c6d0">ChatEVM model contract</a> —
+  no API key, no oracle, no taste. Then we check whether the dumbest judge onchain agrees with the humans.</p>
+</header>
+
+<section class="panel" aria-label="Pick a bounty">
+  <h2>1 · Pick a case</h2>
+  <div class="presets" id="presets"></div>
+  <div class="custom">
+    <label>Or any bounty:
+      <select id="chain"><option value="base">Base</option><option value="mainnet">Mainnet</option><option value="arbitrum">Arbitrum</option></select>
+    </label>
+    <input id="bid" type="number" min="1" placeholder="bounty id" inputmode="numeric">
+    <button id="loadCustom" type="button">Load case</button>
+  </div>
+  <p class="small">Decided cases already have a human winner — perfect for grading the judge.
+  Case #1601 is this very bounty, judged live as claims arrive.</p>
+</section>
+
+<section class="panel" id="casePanel" hidden aria-label="Case file">
+  <h2>2 · The case file</h2>
+  <div class="bounty-title" id="bTitle"></div>
+  <div id="bMeta"></div>
+  <p class="small" id="fieldNote"></p>
+  <div class="entrants" id="entrants"></div>
+  <button class="big" id="start" type="button">🔨 Start the trial</button>
+  <p class="small" id="startNote"></p>
+</section>
+
+<section class="panel" id="trialPanel" hidden aria-label="Trial">
+  <h2>3 · The trial</h2>
+  <div class="meta" id="progressText"></div>
+  <progress id="bar" value="0" max="1"></progress>
+  <div id="matches"></div>
+</section>
+
+<section class="panel verdict" id="verdictPanel" hidden aria-label="Verdict"></section>
+
+<section class="panel" aria-label="Accuracy scoreboard">
+  <h2>The judge's record</h2>
+  <div class="score">
+    <div class="box"><div class="n" id="scAgree">0</div><div class="l">agreed with humans</div></div>
+    <div class="box"><div class="n" id="scDis">0</div><div class="l">overruled humans</div></div>
+    <div class="box"><div class="n" id="scPct">—</div><div class="l">accuracy</div></div>
+  </div>
+  <ul class="tight small" id="scList"></ul>
+  <p class="small">Counts only real tournament runs in this browser (saved locally, latest run per bounty).
+  Run the decided presets to grade the judge. A coin would score ~50% on the final; the judge has to survive every round to agree.</p>
+</section>
+
+<section class="panel" aria-label="How it works">
+  <h2>How the dumbest judge works</h2>
+  <ul class="tight">
+    <li><b>Real claims.</b> The entrants are fetched live from poidh's public data endpoint
+      (<span style="font-family:var(--mono);font-size:13px">poidh.xyz/&lt;chain&gt;/bounty/&lt;id&gt;/data</span>).</li>
+    <li><b>One onchain call per match.</b> Each pairing becomes a prompt like
+      <span style="font-family:var(--mono);font-size:13px">"gram night or fraud desk"</span> (the model only accepts
+      ≤12 tokens, so titles are squashed to two words each — and shrunk further, disclosed on the match card, when the tiny tokenizer still reverts “too long”) and is sent as a free
+      <span style="font-family:var(--mono);font-size:13px">eth_call</span> to
+      <a href="https://etherscan.io/address/0x3165ad535cfde975687fcb1999a7b6f8e9b1c6d0">0x3165…c6d0</a> on Ethereum mainnet,
+      pinned to a specific block. The reply, seed and block are shown verbatim for every match.</li>
+    <li><b>Honest scoring.</b> If the reply names a distinctive word from one side, that side wins —
+      <em>the judge spoke</em>. If it mumbles about something else entirely, the winner is decided by the
+      parity of the onchain seed and labelled <em>seed coin-flip</em>. No fake confidence.</li>
+    <li><b>Bounded field.</b> At most 16 entrants (≤15 matches): the human winner and this app's maker's
+      entry are always included when present, the rest are sampled with a shuffle seeded by the bounty id,
+      so the bracket is stable for everyone.</li>
+  </ul>
+</section>
+
+<footer>
+  <p>Built for <a href="https://poidh.xyz/base/bounty/1601">poidh bounty #1601 — “Build the coolest thing using ChatEVM × poidh”</a>.</p>
+  <p>Model: <a href="https://chatevm.abxfs.app">ChatEVM</a> ·
+     <a href="https://etherscan.io/address/0x3165ad535cfde975687fcb1999a7b6f8e9b1c6d0">model contract</a> ·
+     <a href="https://etherscan.io/address/0x84cfff976d10ab1aeb73af9bc41f0f6d0fe2264a">token contract</a> (CC0)<br>
+     Bounties: <a href="https://poidh.xyz">poidh</a> · <a href="https://docs.poidh.xyz">poidh docs</a> ·
+     Source: <a href="https://github.com/hdr2804/dumbest-judge">github.com/hdr2804/dumbest-judge</a> (MIT)</p>
+  <p class="small">Verdicts are generated by a 200k-parameter model inside the EVM. They are final, binding,
+  and almost certainly wrong.</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+const MODEL = "0x3165ad535cfde975687fcb1999a7b6f8e9b1c6d0";
+const SELECTOR = "0x5277e753"; // chat(bytes)
+const RPCS = [
+  "https://ethereum-rpc.publicnode.com",
+  "https://eth.drpc.org",
+  "https://rpc.mevblocker.io",
+  "https://eth.llamarpc.com"
+];
+const MAKER = "0xd175f211ec6afb9a582ed67b8c2e650952aca82f"; // this app's maker, always seeded in when present
+const PRESETS = [
+  {chain:"base", id:1586, label:"#1586 · scam game (decided)"},
+  {chain:"base", id:1583, label:"#1583 · kids poster (decided)"},
+  {chain:"base", id:1578, label:"#1578 · Tacit explainer (decided)"},
+  {chain:"base", id:1577, label:"#1577 · corruption tracker (decided)"},
+  {chain:"base", id:1601, label:"#1601 · THIS bounty (live)"}
+];
+const STOP = new Set(("the a an and or of to for in on with your you our this that is it its as at by from " +
+  "build best definitive one page game app ai").split(" "));
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- deterministic shuffle seeded by bounty ---------- */
+function rng(seedStr){
+  let h = 2166136261;
+  for (const ch of seedStr){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return function(){ h = Math.imul(h ^ (h >>> 15), 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+}
+function shuffled(arr, rand){
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/* ---------- short names: 2 meaningful words, de-duplicated across the field ---------- */
+function wordsOf(title){
+  return String(title || "").toLowerCase().normalize("NFKD").replace(/['’]s\b/g, "")
+    .replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w.length >= 2 && !STOP.has(w));
+}
+function assignShorts(claims){
+  const taken = new Set();
+  for (const c of claims){
+    const ws = wordsOf(c.title);
+    let short = ws.slice(0, 2).join(" ") || ("claim " + c.claimId);
+    if (taken.has(short)){
+      // find a later word that makes it unique, else fall back to the claim id
+      let fixed = null;
+      for (let i = 2; i < ws.length && !fixed; i++){
+        const cand = (ws[0] + " " + ws[i]);
+        if (!taken.has(cand)) fixed = cand;
+      }
+      short = fixed || (short.split(" ")[0] + " " + c.claimId);
+    }
+    taken.add(short);
+    c.short = short;
+    c.shortWords = short.split(" ").filter(w => w.length >= 3 && !/^\d+$/.test(w));
+  }
+}
+
+/* ---------- ChatEVM eth_call ---------- */
+function encodeChat(prompt){
+  const bytes = new TextEncoder().encode(prompt);
+  const word = n => n.toString(16).padStart(64, "0");
+  let hex = "";
+  for (const b of bytes) hex += b.toString(16).padStart(2, "0");
+  hex = hex.padEnd(Math.ceil(bytes.length / 32) * 64, "0");
+  return SELECTOR + word(32) + word(bytes.length) + hex;
+}
+function decodeAnswer(hex){
+  const clean = hex.replace(/^0x/, "");
+  const buf = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < buf.length; i++) buf[i] = parseInt(clean.substr(i * 2, 2), 16);
+  const wordAt = o => Number(BigInt("0x" + clean.substr(o * 2, 64)));
+  const bytesAt = o => {
+    const len = wordAt(o);
+    return new TextDecoder().decode(buf.slice(o + 32, o + 32 + len));
+  };
+  const base = wordAt(0);
+  return {
+    read: bytesAt(base + wordAt(base)),
+    reply: bytesAt(base + wordAt(base + 32)),
+    seed: "0x" + clean.substr((base + 64) * 2, 64)
+  };
+}
+async function rpc(url, method, params){
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 45000);
+  try{
+    const res = await fetch(url, {
+      method: "POST", headers: {"content-type": "application/json"},
+      body: JSON.stringify({jsonrpc: "2.0", id: 1, method, params}), signal: ctl.signal
+    });
+    const json = await res.json();
+    if (json.error) throw new Error(json.error.message || "RPC error");
+    if (json.result === undefined) throw new Error("empty RPC result");
+    return json.result;
+  } finally { clearTimeout(timer); }
+}
+async function askJudge(prompt){
+  const data = encodeChat(prompt);
+  let lastErr = null;
+  for (const url of RPCS){
+    try{
+      const blockHex = await rpc(url, "eth_blockNumber", []);
+      const result = await rpc(url, "eth_call",
+        [{to: MODEL, data, gas: "0x1000000"}, blockHex]);
+      const ans = decodeAnswer(result);
+      return {...ans, block: parseInt(blockHex, 16), rpc: new URL(url).hostname};
+    }catch(e){
+      lastErr = e;
+      if (/too long/i.test(e.message)) break; // same revert on every RPC — shrink instead
+    }
+  }
+  throw lastErr || new Error("all RPCs failed");
+}
+/* The model's tokenizer is tiny: many 5-word prompts revert "too long".
+   Shrink progressively until the judge can read it, and say so in the UI. */
+async function askMatch(a, b){
+  const aw = a.short.split(" "), bw = b.short.split(" ");
+  const cands = [
+    [a.short, b.short],
+    [a.short, bw[0]], [aw[0], b.short],
+    [aw[1] || aw[0], bw[1] || bw[0]],
+    [aw[0], bw[1] || bw[0]], [aw[1] || aw[0], bw[0]],
+    [aw[0], bw[0]],
+    [aw[0].slice(0, 5), bw[0].slice(0, 5)],
+    [aw[0].slice(0, 4), bw[0].slice(0, 4)]
+  ];
+  const seen = new Set();
+  let lastErr = null;
+  for (const [pa, pb] of cands){
+    const prompt = `${pa} or ${pb}`;
+    if (seen.has(prompt)) continue;
+    seen.add(prompt);
+    try{
+      const ans = await askJudge(prompt);
+      return {...ans, prompt, promptA: pa, promptB: pb, shrunk: prompt !== `${a.short} or ${b.short}`};
+    }catch(e){
+      lastErr = e;
+      if (!/too long/i.test(e.message)) throw e;
+    }
+  }
+  throw lastErr || new Error("prompt too long for the judge");
+}
+function decide(a, b, ans){
+  const replyWords = new Set(ans.reply.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/));
+  const pa = (ans.promptA || a.short).split(" ").filter(w => w.length >= 3);
+  const pb = (ans.promptB || b.short).split(" ").filter(w => w.length >= 3);
+  const aWords = pa.filter(w => !pb.includes(w));
+  const bWords = pb.filter(w => !pa.includes(w));
+  const aHit = aWords.find(w => replyWords.has(w));
+  const bHit = bWords.find(w => replyWords.has(w));
+  if (aHit && !bHit) return {winner: a, how: "the judge spoke", detail: `named “${aHit}”`};
+  if (bHit && !aHit) return {winner: b, how: "the judge spoke", detail: `named “${bHit}”`};
+  if (aHit && bHit){
+    const lower = ans.reply.toLowerCase();
+    const first = lower.indexOf(aHit) < lower.indexOf(bHit) ? a : b;
+    return {winner: first, how: "the judge spoke", detail: `named both, “${first === a ? aHit : bHit}” first`};
+  }
+  const lastByte = parseInt(ans.seed.slice(-2), 16);
+  return {winner: lastByte % 2 === 0 ? a : b, how: "the judge mumbled — seed coin-flip",
+          detail: `seed ends …${ans.seed.slice(-2)} (${lastByte % 2 === 0 ? "even → left" : "odd → right"})`};
+}
+
+/* ---------- state / scoreboard ---------- */
+let current = null; // {chain,id,data,field,winnerClaim}
+const SCORE_KEY = "dumbest-judge-score-v1";
+function loadScore(){ try{ return JSON.parse(localStorage.getItem(SCORE_KEY)) || {}; }catch{ return {}; } }
+function renderScore(){
+  const score = loadScore();
+  const entries = Object.entries(score);
+  const agree = entries.filter(([, v]) => v.agree).length;
+  $("scAgree").textContent = agree;
+  $("scDis").textContent = entries.length - agree;
+  $("scPct").textContent = entries.length ? Math.round(agree / entries.length * 100) + "%" : "—";
+  $("scList").innerHTML = entries.map(([k, v]) =>
+    `<li>${esc(k)} — judge picked <b>${esc(v.champion)}</b> vs human winner <b>${esc(v.human)}</b>:
+     ${v.agree ? "✅ AGREE" : "❌ DISAGREE"}</li>`).join("") ||
+    "<li>No decided cases judged yet in this browser.</li>";
+}
+
+/* ---------- load a bounty ---------- */
+async function loadBounty(chain, id){
+  $("casePanel").hidden = true; $("trialPanel").hidden = true; $("verdictPanel").hidden = true;
+  document.querySelectorAll(".preset").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.chain === chain && Number(b.dataset.id) === id)));
+  const res = await fetch(`https://poidh.xyz/${chain}/bounty/${id}/data`);
+  if (!res.ok) throw new Error("poidh returned " + res.status);
+  const data = await res.json();
+  const claims = (data.claims || []).slice();
+  const winnerClaim = claims.find(c => c.isAccepted) ||
+    (data.winningClaim ? claims.find(c => c.claimId === data.winningClaim.claimId) : null);
+  // field: winner + maker always in, rest seeded-sampled, cap 16
+  const rand = rng(chain + ":" + id);
+  const must = claims.filter(c => c === winnerClaim ||
+    String(c.issuerAddress || "").toLowerCase() === MAKER);
+  const rest = shuffled(claims.filter(c => !must.includes(c)), rand);
+  const field = shuffled(must.concat(rest).slice(0, 16), rng(chain + ":" + id + ":bracket"));
+  assignShorts(field);
+  current = {chain, id, data, claims, field, winnerClaim};
+
+  const poolEth = (Number(BigInt(data.amount || "0")) / 1e18).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+  $("bTitle").textContent = data.title || ("Bounty #" + id);
+  $("bMeta").innerHTML =
+    `<span class="pill">case <b>${esc(chain)} #${id}</b></span>` +
+    `<span class="pill">pool <b>${poolEth} ETH</b></span>` +
+    `<span class="pill">status <b>${esc(data.status || "?")}</b></span>` +
+    `<span class="pill">claims <b>${claims.length}</b></span>` +
+    (winnerClaim ? `<span class="pill">human winner <b>${esc(winnerClaim.title)}</b></span>` : "") +
+    ` <a href="https://poidh.xyz/${chain}/bounty/${id}" target="_blank" rel="noopener">view on poidh ↗</a>`;
+  $("fieldNote").textContent = claims.length > field.length
+    ? `Field capped at ${field.length} of ${claims.length} claims to bound onchain calls (human winner + maker's entry always included; the rest sampled with a shuffle seeded by the bounty id, so everyone gets the same bracket).`
+    : `All ${claims.length} claim(s) enter the bracket (shuffle seeded by the bounty id — same bracket for everyone).`;
+  $("entrants").innerHTML = field.map(c =>
+    `<div class="entrant"><span class="short">“${esc(c.short)}”</span> — ${esc(c.title)}
+     ${c === winnerClaim ? '<span class="crown">👑 human winner</span>' : ""}
+     ${String(c.issuerAddress || "").toLowerCase() === MAKER ? '<span class="crown">· maker</span>' : ""}
+     <span class="meta">#${c.claimId}</span></div>`).join("");
+  const start = $("start");
+  if (field.length < 2){
+    start.disabled = true;
+    start.textContent = "😴 Not enough claims to judge yet";
+    $("startNote").textContent = field.length === 0
+      ? "No claims yet — the judge is asleep under the bench. As soon as two claims exist, the trial can begin. (This is the live case: check back.)"
+      : "Only one claim so far. The judge needs at least two victims.";
+  } else {
+    start.disabled = false;
+    start.textContent = `🔨 Start the trial — ${field.length - 1} onchain verdicts`;
+    $("startNote").textContent = "Each match is a real eth_call to Ethereum mainnet and takes a few seconds. No wallet, no gas, no mercy.";
+  }
+  $("casePanel").hidden = false;
+  $("casePanel").scrollIntoView({behavior: "smooth", block: "nearest"});
+}
+
+/* ---------- run the tournament ---------- */
+async function runTrial(){
+  if (!current || current.field.length < 2) return;
+  const {chain, id, field, winnerClaim} = current;
+  $("start").disabled = true;
+  $("trialPanel").hidden = false; $("verdictPanel").hidden = true;
+  $("matches").innerHTML = "";
+  const totalMatches = field.length - 1;
+  let played = 0;
+  const progress = msg => {
+    $("bar").max = totalMatches; $("bar").value = played;
+    $("progressText").innerHTML = msg;
+  };
+  let alive = field.slice();
+  let roundNo = 0;
+  const roundName = n => n === 2 ? "The Final" : n === 4 ? "Semifinals" : n === 8 ? "Quarterfinals" : "Round of " + n;
+  try{
+    while (alive.length > 1){
+      roundNo++;
+      const size = Math.pow(2, Math.ceil(Math.log2(alive.length)));
+      const byes = size - alive.length;
+      const playing = alive.slice(byes);
+      const next = alive.slice(0, byes);
+      const head = document.createElement("div");
+      head.className = "round";
+      head.textContent = roundName(size) + (byes ? ` · ${byes} bye${byes > 1 ? "s" : ""}` : "");
+      $("matches").appendChild(head);
+      for (let i = 0; i < playing.length; i += 2){
+        const a = playing[i], b = playing[i + 1];
+        const prompt = `${a.short} or ${b.short}`;
+        progress(`<span class="spin">🔨</span> Match ${played + 1}/${totalMatches} — asking the judge: “${esc(prompt)}” (real eth_call, a few seconds…)`);
+        const card = document.createElement("div");
+        card.className = "match";
+        card.innerHTML = `<div class="vs">${esc(a.title)} <span class="or">vs</span> ${esc(b.title)}</div>
+          <div class="prompt">prompt → “${esc(prompt)}”</div><div class="reply">…deliberating inside the EVM…</div>`;
+        $("matches").appendChild(card);
+        card.scrollIntoView({behavior: "smooth", block: "nearest"});
+        const ans = await askMatch(a, b);
+        const {winner, how, detail} = decide(a, b, ans);
+        played++;
+        card.innerHTML =
+          `<div class="vs">${esc(a.title)} <span class="or">vs</span> ${esc(b.title)}</div>
+           <div class="prompt">prompt → “${esc(ans.prompt)}”${ans.shrunk ? " (shrunk to fit the judge's tiny brain — longer prompts revert “too long”)" : ""} · model read: “${esc(ans.read)}”</div>
+           <div class="reply">${esc(ans.reply)}</div>
+           <div class="how">🏆 <b>${esc(winner.title)}</b> advances — ${esc(how)} (${esc(detail)}).</div>
+           <div class="seed">seed ${esc(ans.seed)} · block ${ans.block.toLocaleString("en-US")} ·
+             via ${esc(ans.rpc)} · <a href="https://etherscan.io/address/${MODEL}" target="_blank" rel="noopener">model contract ↗</a></div>`;
+        next.push(winner);
+        progress(`Match ${played}/${totalMatches} decided.`);
+      }
+      alive = next;
+    }
+  }catch(e){
+    progress(`<span class="err">The judge fainted: ${esc(e.message)}. Public RPCs get busy — try again.</span>`);
+    $("start").disabled = false;
+    return;
+  }
+  const champion = alive[0];
+  const vp = $("verdictPanel");
+  let stamp, line;
+  if (winnerClaim){
+    const agree = champion.claimId === winnerClaim.claimId;
+    stamp = `<div class="stamp ${agree ? "agree" : "disagree"}">${agree ? "AGREE" : "DISAGREE"}</div>`;
+    line = agree
+      ? `Against all odds, the 200k-parameter judge crowned the same winner as the humans: <b>${esc(winnerClaim.title)}</b>.`
+      : `The humans crowned <b>${esc(winnerClaim.title)}</b>. The judge overruled them. The judge is a text file with delusions of grandeur.`;
+    const score = loadScore();
+    score[`${chain} #${id}`] = {agree, champion: champion.title, human: winnerClaim.title, at: Date.now()};
+    try{ localStorage.setItem(SCORE_KEY, JSON.stringify(score)); }catch{}
+    renderScore();
+  } else {
+    stamp = `<div class="stamp pending">HUMANS PENDING</div>`;
+    line = `The judge has spoken. The humans have not. When poidh crowns a winner for
+      <a href="https://poidh.xyz/${chain}/bounty/${id}">case #${id}</a>, come back and grade the judge.`;
+  }
+  vp.innerHTML = `<div class="kicker">The dumbest judge crowns</div>
+    <div class="champ">🏆 ${esc(champion.title)}</div>
+    <div class="meta">claim #${champion.claimId} · judged as “${esc(champion.short)}” · ${played} onchain verdicts</div>
+    ${stamp}<p>${line}</p>`;
+  vp.hidden = false;
+  vp.scrollIntoView({behavior: "smooth", block: "nearest"});
+  $("start").disabled = false;
+  $("start").textContent = "🔨 Re-run the trial (new blocks, new mood)";
+}
+
+/* ---------- wire up ---------- */
+$("presets").innerHTML = PRESETS.map(p =>
+  `<button type="button" class="preset" data-chain="${p.chain}" data-id="${p.id}" aria-pressed="false">${esc(p.label)}</button>`).join("");
+document.querySelectorAll(".preset").forEach(btn => btn.addEventListener("click", () =>
+  loadBounty(btn.dataset.chain, Number(btn.dataset.id)).catch(showLoadError)));
+$("loadCustom").addEventListener("click", () => {
+  const id = Number($("bid").value);
+  if (!id) return;
+  loadBounty($("chain").value, id).catch(showLoadError);
+});
+$("start").addEventListener("click", runTrial);
+function showLoadError(e){
+  $("casePanel").hidden = false;
+  $("bTitle").textContent = "Case file missing";
+  $("bMeta").innerHTML = `<span class="err">Could not load that bounty from poidh (${esc(e.message)}). Check the chain and id.</span>`;
+  $("fieldNote").textContent = ""; $("entrants").innerHTML = "";
+  $("start").disabled = true; $("start").textContent = "🔨 Start the trial"; $("startNote").textContent = "";
+}
+renderScore();
+loadBounty("base", 1586).catch(showLoadError);
+</script>
+</body>
+</html>
